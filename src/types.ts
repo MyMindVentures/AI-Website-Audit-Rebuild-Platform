@@ -67,13 +67,42 @@ export interface Client {
   website_url?: string;
   location?: string;
   niche?: string;
-  deal_value: number;
+  revenue_tier?: 'Enterprise' | 'Mid-Market' | 'SMB';
+  headcount?: string;
+  confidence_score?: number;
+  portfolio_value?: number;
   status: ClientStatus;
+  deal_value: number;
+  stakeholders?: Stakeholder[];
+  brand_assets?: BrandAsset[];
+  portfolio_nodes?: PortfolioNode[];
   created_at: string;
   updated_at: string;
   // Legacy fields for backward compatibility
   notes?: ClientNote[];
   linked_project_ids?: string[];
+}
+
+export interface PortfolioNode {
+  id: string;
+  name: string;
+  url: string;
+  status: 'active' | 'transferring' | 'rebuild_ready';
+  health: number;
+}
+
+export interface Stakeholder {
+  name: string;
+  role: string;
+  email?: string;
+  avatar?: string;
+  sentiment?: 'Positive' | 'Neutral' | 'Critical';
+}
+
+export interface BrandAsset {
+  name: string;
+  url: string;
+  type: string;
 }
 
 export interface ClientNote {
@@ -99,6 +128,11 @@ export interface Project {
   analysis_depth: AnalysisDepth;
   status: ProjectStatus;
   overall_score?: number;
+  health_score?: number;
+  domain_status?: 'active' | 'transferring' | 'optimized';
+  intelligence_stream?: AnalysisStep[];
+  blueprint_nodes?: BlueprintNode[];
+  audit_scores?: AuditScores;
   created_at: string;
   updated_at: string;
   // Legacy fields for backward compatibility
@@ -109,6 +143,15 @@ export interface Project {
   preview_url?: string;
   notes?: string;
 }
+
+export interface BlueprintNode {
+  id: string;
+  type: 'page' | 'component' | 'asset';
+  label: string;
+  status: 'defined' | 'draft' | 'build_ready';
+  metadata?: Record<string, any>;
+}
+
 
 export interface ProjectNote {
   id: string;

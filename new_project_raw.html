@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Manrope:wght@700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "surface-container-low": "#1c1b1c",
+                        "error": "#ffb4ab",
+                        "on-primary-fixed": "#001a42",
+                        "surface-bright": "#3a393a",
+                        "secondary-fixed-dim": "#b1c6f9",
+                        "primary": "#adc6ff",
+                        "surface-container-lowest": "#0e0e0f",
+                        "on-tertiary": "#502400",
+                        "on-primary-fixed-variant": "#004395",
+                        "outline": "#8c909f",
+                        "primary-fixed-dim": "#adc6ff",
+                        "surface-dim": "#131314",
+                        "outline-variant": "#424754",
+                        "tertiary-fixed": "#ffdcc6",
+                        "on-tertiary-fixed-variant": "#723600",
+                        "surface-container-highest": "#353436",
+                        "on-error-container": "#ffdad6",
+                        "error-container": "#93000a",
+                        "on-tertiary-fixed": "#311400",
+                        "on-error": "#690005",
+                        "inverse-surface": "#e5e2e3",
+                        "tertiary": "#ffb786",
+                        "on-tertiary-container": "#461f00",
+                        "secondary-fixed": "#d8e2ff",
+                        "on-secondary": "#182f59",
+                        "surface-variant": "#353436",
+                        "on-surface-variant": "#c2c6d6",
+                        "surface-container": "#201f20",
+                        "secondary": "#b1c6f9",
+                        "on-primary-container": "#00285d",
+                        "inverse-primary": "#005ac2",
+                        "tertiary-fixed-dim": "#ffb786",
+                        "on-background": "#e5e2e3",
+                        "surface": "#131314",
+                        "inverse-on-surface": "#313031",
+                        "on-surface": "#e5e2e3",
+                        "on-secondary-container": "#9fb5e7",
+                        "background": "#131314",
+                        "surface-tint": "#adc6ff",
+                        "primary-fixed": "#d8e2ff",
+                        "on-primary": "#002e6a",
+                        "secondary-container": "#304671",
+                        "on-secondary-fixed": "#001a42",
+                        "surface-container-high": "#2a2a2b",
+                        "primary-container": "#4d8eff",
+                        "on-secondary-fixed-variant": "#304671",
+                        "tertiary-container": "#df7412"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "1rem",
+                        "lg": "2rem",
+                        "xl": "3rem",
+                        "full": "9999px"
+                    },
+                    "fontFamily": {
+                        "headline": ["Manrope"],
+                        "body": ["Inter"],
+                        "label": ["Inter"]
+                    }
+                },
+            },
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .glass-header {
+            background: rgba(19, 19, 20, 0.6);
+            backdrop-filter: blur(20px);
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-surface font-body selection:bg-primary selection:text-on-primary-container">
+<!-- TopAppBar -->
+<header class="fixed top-0 w-full z-50 glass-header shadow-[0px_24px_48px_rgba(0,0,0,0.5)]">
+<div class="flex justify-between items-center px-6 py-4 w-full">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center overflow-hidden">
+<img alt="user_profile_avatar" class="w-full h-full object-cover" data-alt="Close up professional headshot of a creative tech entrepreneur with neutral lighting and dark studio background" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAzvw37IOnXx_Y6D6Xkwbvuxdp1wTRsE3l0hD1ysZIpVgoyP14xs3gAR325gzl8o5MnI8qne4gFr-zm0AbwgMBb71XLx7vvKl2UEpKkEEpHF25UdpagGbIn01ZkeKXLhed7j4aJvJD9UJEAnhEKj6HlHzqrQE7NkhPsoCzj3dYKfKgr1k5OV3OC0tOeNlJ_B9sjZuid5NlrJbqOtYLUTaPfIs-qpkr6Rh461Op9jVnsGzSwHM05levtG6BxIF7j1BCYyw7mbeIy88I"/>
+</div>
+<h1 class="font-headline tracking-tighter text-xl font-black text-white">Reweb AI</h1>
+</div>
+<div class="flex items-center gap-4">
+<button class="p-2 rounded-full hover:bg-white/5 transition-colors duration-200 active:scale-95 text-gray-500">
+<span class="material-symbols-outlined">settings</span>
+</button>
+</div>
+</div>
+</header>
+<main class="min-h-screen flex flex-col items-center justify-center px-6 pt-24 pb-12">
+<!-- New Project Setup Form Container -->
+<div class="w-full max-w-xl">
+<div class="mb-8 space-y-2 text-center md:text-left">
+<span class="font-label text-[10px] uppercase tracking-[0.2em] font-semibold text-primary">Intelligence Engine</span>
+<h2 class="font-headline text-4xl md:text-5xl font-bold tracking-tight text-white leading-tight">Initialize Project</h2>
+<p class="text-on-surface-variant text-lg">Define your parameters for the AI-driven optimization cycle.</p>
+</div>
+<!-- Kinetic Vault Card -->
+<div class="bg-surface-container rounded-lg p-8 md:p-10 shadow-[0px_24px_48px_rgba(0,0,0,0.3)] relative overflow-hidden">
+<!-- Decorative Glow -->
+<div class="absolute -top-24 -right-24 w-48 h-48 bg-primary/5 blur-[80px] rounded-full"></div>
+<form class="space-y-8 relative z-10">
+<!-- Website URL Input -->
+<div class="space-y-3">
+<label class="font-label text-xs uppercase tracking-wider font-semibold text-on-surface-variant flex items-center gap-2">
+<span class="material-symbols-outlined text-sm">link</span>
+                            Website URL
+                        </label>
+<input class="w-full bg-surface-container-low border-none rounded-lg p-5 text-on-surface placeholder:text-outline/40 focus:ring-2 focus:ring-primary/30 transition-all duration-300" placeholder="https://your-domain.com" type="url"/>
+</div>
+<!-- Row: Niche & Audience -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+<div class="space-y-3">
+<label class="font-label text-xs uppercase tracking-wider font-semibold text-on-surface-variant flex items-center gap-2">
+<span class="material-symbols-outlined text-sm">category</span>
+                                Niche/Industry
+                            </label>
+<div class="relative">
+<select class="w-full appearance-none bg-surface-container-low border-none rounded-lg p-5 text-on-surface focus:ring-2 focus:ring-primary/30 transition-all duration-300">
+<option>SaaS &amp; Technology</option>
+<option>E-commerce</option>
+<option>Healthcare</option>
+<option>Fintech</option>
+<option>Creative Agency</option>
+</select>
+<span class="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-outline-variant pointer-events-none">expand_more</span>
+</div>
+</div>
+<div class="space-y-3">
+<label class="font-label text-xs uppercase tracking-wider font-semibold text-on-surface-variant flex items-center gap-2">
+<span class="material-symbols-outlined text-sm">group</span>
+                                Target Audience
+                            </label>
+<input class="w-full bg-surface-container-low border-none rounded-lg p-5 text-on-surface placeholder:text-outline/40 focus:ring-2 focus:ring-primary/30 transition-all duration-300" placeholder="e.g. CMOs, Devs" type="text"/>
+</div>
+</div>
+<!-- Analysis Depth Selector -->
+<div class="space-y-4">
+<label class="font-label text-xs uppercase tracking-wider font-semibold text-on-surface-variant flex items-center gap-2">
+<span class="material-symbols-outlined text-sm">analytics</span>
+                            Analysis Depth
+                        </label>
+<div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+<!-- Option 1 -->
+<label class="relative flex flex-col items-center justify-center p-4 rounded-lg bg-surface-container-low cursor-pointer border border-transparent hover:border-outline-variant/30 transition-all group">
+<input checked="" class="sr-only peer" name="depth" type="radio"/>
+<div class="peer-checked:bg-primary/10 peer-checked:border-primary absolute inset-0 rounded-lg border-2 border-transparent transition-all"></div>
+<span class="material-symbols-outlined text-on-surface-variant group-hover:text-primary mb-2 transition-colors">speed</span>
+<span class="font-semibold text-sm relative z-10">Standard</span>
+</label>
+<!-- Option 2 -->
+<label class="relative flex flex-col items-center justify-center p-4 rounded-lg bg-surface-container-low cursor-pointer border border-transparent hover:border-outline-variant/30 transition-all group">
+<input class="sr-only peer" name="depth" type="radio"/>
+<div class="peer-checked:bg-primary/10 peer-checked:border-primary absolute inset-0 rounded-lg border-2 border-transparent transition-all"></div>
+<span class="material-symbols-outlined text-on-surface-variant group-hover:text-primary mb-2 transition-colors">radar</span>
+<span class="font-semibold text-sm relative z-10">Deep Scan</span>
+</label>
+<!-- Option 3 -->
+<label class="relative flex flex-col items-center justify-center p-4 rounded-lg bg-surface-container-low cursor-pointer border border-transparent hover:border-outline-variant/30 transition-all group">
+<input class="sr-only peer" name="depth" type="radio"/>
+<div class="peer-checked:bg-primary/10 peer-checked:border-primary absolute inset-0 rounded-lg border-2 border-transparent transition-all"></div>
+<span class="material-symbols-outlined text-on-surface-variant group-hover:text-primary mb-2 transition-colors">bolt</span>
+<span class="font-semibold text-sm relative z-10 text-center">Hyper-Optimize</span>
+</label>
+</div>
+</div>
+<!-- Form Footer / Primary Action -->
+<div class="pt-4">
+<button class="w-full bg-gradient-to-br from-primary to-primary-container text-on-primary-container font-headline font-extrabold text-lg py-5 rounded-lg shadow-[0px_8px_24px_rgba(77,142,255,0.3)] hover:shadow-[0px_12px_32px_rgba(77,142,255,0.5)] active:scale-[0.98] transition-all duration-200 flex items-center justify-center gap-3" type="submit">
+                            Start Analysis
+                            <span class="material-symbols-outlined">arrow_forward</span>
+</button>
+<p class="mt-6 text-center text-on-surface-variant text-xs font-label uppercase tracking-widest opacity-60">
+                            Estimated duration: <span class="text-on-surface">4-6 minutes</span>
+</p>
+</div>
+</form>
+</div>
+<!-- Secondary Contextual Info -->
+<div class="mt-12 grid grid-cols-1 md:grid-cols-3 gap-8">
+<div class="flex items-start gap-4">
+<div class="w-10 h-10 rounded-full bg-surface-container flex-shrink-0 flex items-center justify-center text-primary">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">psychology</span>
+</div>
+<div>
+<h4 class="font-headline font-bold text-white text-sm">Neural Engine</h4>
+<p class="text-on-surface-variant text-xs mt-1">AI trained on 15M+ high-converting landing pages.</p>
+</div>
+</div>
+<div class="flex items-start gap-4">
+<div class="w-10 h-10 rounded-full bg-surface-container flex-shrink-0 flex items-center justify-center text-primary">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">shield</span>
+</div>
+<div>
+<h4 class="font-headline font-bold text-white text-sm">Secure Vault</h4>
+<p class="text-on-surface-variant text-xs mt-1">Encryption at rest and in transit for all data.</p>
+</div>
+</div>
+<div class="flex items-start gap-4">
+<div class="w-10 h-10 rounded-full bg-surface-container flex-shrink-0 flex items-center justify-center text-primary">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">rocket_launch</span>
+</div>
+<div>
+<h4 class="font-headline font-bold text-white text-sm">Direct Deploy</h4>
+<p class="text-on-surface-variant text-xs mt-1">One-click implementation of AI suggestions.</p>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- BottomNavBar (Visible on Mobile) -->
+<nav class="md:hidden fixed bottom-0 left-0 w-full glass-header flex justify-around items-center px-4 pb-6 pt-3 z-50 rounded-t-[2rem] shadow-2xl">
+<a class="flex flex-col items-center justify-center bg-gradient-to-br from-[#adc6ff] to-[#4d8eff] text-black rounded-2xl px-6 py-2 active:scale-90 transition-transform" href="#">
+<span class="material-symbols-outlined">folder_open</span>
+<span class="font-manrope text-[10px] uppercase tracking-[0.05em] font-semibold mt-1">Projects</span>
+</a>
+<a class="flex flex-col items-center justify-center text-gray-400 px-6 py-2 hover:text-blue-300 transition-all duration-200" href="#">
+<span class="material-symbols-outlined">group</span>
+<span class="font-manrope text-[10px] uppercase tracking-[0.05em] font-semibold mt-1">Clients</span>
+</a>
+<a class="flex flex-col items-center justify-center text-gray-400 px-6 py-2 hover:text-blue-300 transition-all duration-200" href="#">
+<span class="material-symbols-outlined">psychology</span>
+<span class="font-manrope text-[10px] uppercase tracking-[0.05em] font-semibold mt-1">AI</span>
+</a>
+<a class="flex flex-col items-center justify-center text-gray-400 px-6 py-2 hover:text-blue-300 transition-all duration-200" href="#">
+<span class="material-symbols-outlined">vpn_key</span>
+<span class="font-manrope text-[10px] uppercase tracking-[0.05em] font-semibold mt-1">Keys</span>
+</a>
+</nav>
+</body></html>

@@ -1,123 +1,60 @@
-import { doc, setDoc, updateDoc, deleteDoc, getDoc, collection } from 'firebase/firestore';
-import { db, auth, handleFirestoreError, OperationType } from './firebase';
+import { supabase } from './supabase';
 import { Project, AuditData, ProjectStatus, ContentPage, ContentSection, AnalysisStep, Client, ClientStatus, ClientNote, ProjectNote, ProjectDeployment, ProjectAnalysisLog, ProjectAudit, ProjectAuditItem, ProjectImprovement, ProjectBlueprint, ProjectContentPage, ProjectContentSection, StitchPrompt } from '../types';
 
-const getUserId = () => {
-  if (!auth.currentUser) throw new Error('User not authenticated');
-  return auth.currentUser.uid;
+const getUserId = async () => {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error('User not authenticated');
+  return user.id;
 };
 
 export const clientStore = {
   getClientById: async (id: string): Promise<Client | undefined> => {
-    try {
-      const docRef = doc(db, 'clients', id);
-      const docSnap = await getDoc(docRef);
-      return docSnap.exists() ? (docSnap.data() as Client) : undefined;
-    } catch (error) {
-      handleFirestoreError(error, OperationType.GET, `clients/${id}`);
+    const { data, error } = await supabase.from('clients').select('*').eq('id', id).single();
+    if (error) {
+      console.error('Error fetching client', error);
+      return undefined;
     }
+    return { 
+      ...data, 
+      userId: data.owner_user_id,
+      stakeholders: data.stakeholders || [],
+      brand_assets: data.brand_assets || []
+    } as Client;
   },
 
-  createClient: async (clientData: Omit<Client, 'id' | 'created_at' | 'updated_at' | 'linked_project_ids' | 'notes'>): Promise<Client> => {
-    try {
-      const id = doc(collection(db, 'clients')).id;
-      const newClient: Client = {
-        ...clientData,
-        id,
-        notes: [],
-        linked_project_ids: [],
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-        userId: getUserId()
-      } as any; // Cast to any to bypass userId not in type temporarily if needed
-      
-      const cleanClient = { ...newClient };
-      Object.keys(cleanClient).forEach(key => {
-        if (cleanClient[key as keyof typeof cleanClient] === undefined) {
-          delete cleanClient[key as keyof typeof cleanClient];
-        }
-      });
-      
-      await setDoc(doc(db, 'clients', id), cleanClient);
-      return newClient;
-    } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, 'clients');
-      throw error;
-    }
+  createClient: async (clientData: Partial<Client>): Promise<Client> => {
+    const userId = await getUserId();
+    const { data, error } = await supabase.from('clients').insert([{
+      ...clientData,
+      owner_user_id: userId,
+      status: clientData.status || 'lead'
+    }]).select().single();
+    if (error) throw error;
+    return { ...data, userId: data.owner_user_id } as Client;
   },
 
   updateClient: async (id: string, updates: Partial<Client>): Promise<void> => {
-    try {
-      const docRef = doc(db, 'clients', id);
-      const cleanUpdates = { ...updates };
-      Object.keys(cleanUpdates).forEach(key => {
-        if (cleanUpdates[key as keyof typeof cleanUpdates] === undefined) {
-          delete cleanUpdates[key as keyof typeof cleanUpdates];
-        }
-      });
-      await updateDoc(docRef, {
-        ...cleanUpdates,
-        updated_at: new Date().toISOString()
-      });
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `clients/${id}`);
-      throw error;
-    }
+    const { userId, notes, linked_project_ids, ...dbUpdates } = updates as any;
+    const { error } = await supabase.from('clients').update({
+      ...dbUpdates,
+      updated_at: new Date().toISOString()
+    }).eq('id', id);
+    if (error) throw error;
   },
 
   deleteClient: async (id: string): Promise<void> => {
-    try {
-      await deleteDoc(doc(db, 'clients', id));
-      // Note: Unlinking projects should ideally be done via a Cloud Function or batch write
-      // For simplicity in this migration, we'll leave the projects with a dangling client_id
-      // or we can fetch and update them here if needed.
-    } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, `clients/${id}`);
-      throw error;
-    }
+    const { error } = await supabase.from('clients').delete().eq('id', id);
+    if (error) throw error;
   },
 
   linkProjectToClient: async (clientId: string, projectId: string): Promise<void> => {
-    try {
-      const client = await clientStore.getClientById(clientId);
-      if (client && !client.linked_project_ids.includes(projectId)) {
-        await clientStore.updateClient(clientId, {
-          linked_project_ids: [...client.linked_project_ids, projectId]
-        });
-      }
-
-      const project = await projectStore.getProjectById(projectId);
-      if (project && project.client_id !== clientId) {
-        if (project.client_id) {
-          await clientStore.unlinkProjectFromClient(projectId, project.client_id);
-        }
-        await projectStore.updateProject(projectId, { client_id: clientId });
-      }
-    } catch (error) {
-      console.error(error);
-    }
+    const { error } = await supabase.from('projects').update({ client_id: clientId }).eq('id', projectId);
+    if (error) throw error;
   },
 
-  unlinkProjectFromClient: async (projectId: string, clientId?: string): Promise<void> => {
-    try {
-      if (!clientId) {
-        const project = await projectStore.getProjectById(projectId);
-        clientId = project?.client_id;
-      }
-      
-      if (clientId) {
-        const client = await clientStore.getClientById(clientId);
-        if (client) {
-          await clientStore.updateClient(clientId, {
-            linked_project_ids: client.linked_project_ids.filter(id => id !== projectId)
-          });
-        }
-      }
-      
-      await projectStore.updateProject(projectId, { client_id: '' });
-    } catch (error) {
-      console.error(error);
-    }
+  unlinkProjectFromClient: async (projectId: string, _clientId?: string): Promise<void> => {
+    const { error } = await supabase.from('projects').update({ client_id: null }).eq('id', projectId);
+    if (error) throw error;
   },
 
   updateClientStatus: async (id: string, status: ClientStatus): Promise<void> => {
@@ -128,402 +65,326 @@ export const clientStore = {
     await clientStore.updateClient(id, { deal_value });
   },
 
-  addClientNote: async (id: string, content: string): Promise<void> => {
-    const client = await clientStore.getClientById(id);
-    if (!client) throw new Error('Client not found');
-    
-    const newNote: ClientNote = {
-      id: crypto.randomUUID(),
-      userId: getUserId(),
-      content,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString()
-    };
-    
-    await clientStore.updateClient(id, {
-      notes: [...(client.notes || []), newNote]
-    });
+  addClientNote: async (clientId: string, content: string): Promise<void> => {
+    const { data: { session } } = await supabase.auth.getSession();
+    const { error } = await supabase.from('client_notes').insert([{
+      client_id: clientId,
+      created_by_user_id: session?.user.id,
+      content
+    }]);
+    if (error) throw error;
   },
-  
-  updateClientNote: async (clientId: string, noteId: string, content: string): Promise<void> => {
-    const client = await clientStore.getClientById(clientId);
-    if (!client) throw new Error('Client not found');
-    
-    const updatedNotes = client.notes.map(n => 
-      n.id === noteId ? { ...n, content } : n
-    );
-    
-    await clientStore.updateClient(clientId, { notes: updatedNotes });
-  },
-  
-  deleteClientNote: async (clientId: string, noteId: string): Promise<void> => {
-    const client = await clientStore.getClientById(clientId);
-    if (!client) throw new Error('Client not found');
-    
-    const updatedNotes = client.notes.filter(n => n.id !== noteId);
-    
-    await clientStore.updateClient(clientId, { notes: updatedNotes });
+
+  deleteClientNote: async (_clientId: string, noteId: string): Promise<void> => {
+    const { error } = await supabase.from('client_notes').delete().eq('id', noteId);
+    if (error) throw error;
   }
 };
 
 export const projectStore = {
   getProjectById: async (id: string): Promise<Project | undefined> => {
-    try {
-      const docRef = doc(db, 'projects', id);
-      const docSnap = await getDoc(docRef);
-      return docSnap.exists() ? (docSnap.data() as Project) : undefined;
-    } catch (error) {
-      handleFirestoreError(error, OperationType.GET, `projects/${id}`);
+    const { data, error } = await supabase.from('projects').select('*, client_notes(*), project_notes(*)').eq('id', id).single();
+    if (error) {
+      console.error('Error fetching project', error);
+      return undefined;
     }
+    return { ...data, userId: data.owner_user_id } as Project;
   },
 
-  createProject: async (projectData: Omit<Project, 'id' | 'created_at' | 'updated_at' | 'status' | 'overall_score' | 'notes'>): Promise<Project> => {
-    try {
-      const id = doc(collection(db, 'projects')).id;
-      const newProject: Project = {
-        ...projectData,
-        id,
-        status: 'new',
-        overall_score: 0,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-        notes: '',
-        userId: getUserId()
-      } as any;
-      
-      const cleanProject = { ...newProject };
-      Object.keys(cleanProject).forEach(key => {
-        if (cleanProject[key as keyof typeof cleanProject] === undefined) {
-          delete cleanProject[key as keyof typeof cleanProject];
-        }
-      });
-      
-      await setDoc(doc(db, 'projects', id), cleanProject);
-      return newProject;
-    } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, 'projects');
-      throw error;
-    }
+  createProject: async (projectData: Partial<Project>): Promise<Project> => {
+    const userId = await getUserId();
+    const { data, error } = await supabase.from('projects').insert([{
+      ...projectData,
+      owner_user_id: userId,
+      status: 'new',
+      overall_score: 0
+    }]).select().single();
+    if (error) throw error;
+    return { ...data, userId: data.owner_user_id } as Project;
   },
 
   updateProject: async (id: string, updates: Partial<Project>): Promise<void> => {
-    try {
-      const docRef = doc(db, 'projects', id);
-      const cleanUpdates = { ...updates };
-      Object.keys(cleanUpdates).forEach(key => {
-        if (cleanUpdates[key as keyof typeof cleanUpdates] === undefined) {
-          delete cleanUpdates[key as keyof typeof cleanUpdates];
-        }
-      });
-      await updateDoc(docRef, {
-        ...cleanUpdates,
+    // Remove interface-only fields that don't exist in DB
+    const { userId, audit_data, analysis_log, notes, content_pages, ...dbUpdates } = updates as any;
+    
+    const { error } = await supabase.from('projects').update({
+        ...dbUpdates,
         updated_at: new Date().toISOString()
-      });
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `projects/${id}`);
-      throw error;
+    }).eq('id', id);
+    if (error) throw error;
+    
+    // Handle notes if provided as a string (legacy compatibility)
+    if (notes !== undefined) {
+      const { data: { session } } = await supabase.auth.getSession();
+      await supabase.from('project_notes').insert([{
+        project_id: id,
+        created_by_user_id: session?.user.id,
+        content: notes
+      }]);
     }
   },
 
   deleteProject: async (id: string): Promise<void> => {
-    try {
-      await deleteDoc(doc(db, 'projects', id));
-    } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, `projects/${id}`);
-      throw error;
-    }
-  },
-
-  saveAnalysisResultsToProject: async (id: string, auditData: AuditData): Promise<void> => {
-    await projectStore.updateProject(id, {
-      audit_data: auditData,
-      overall_score: auditData.scores.overall,
-      status: 'audit_completed'
-    });
+    const { error } = await supabase.from('projects').delete().eq('id', id);
+    if (error) throw error;
   },
 
   updateProjectStatus: async (id: string, status: ProjectStatus): Promise<void> => {
     await projectStore.updateProject(id, { status });
   },
 
+  saveAnalysisResultsToProject: async (id: string, auditData: AuditData): Promise<void> => {
+    // 1. Update main project status and overall score
+    await projectStore.updateProject(id, {
+      overall_score: auditData.scores.overall,
+      status: 'audit_completed'
+    });
+
+    // 2. Business Profile
+    await supabase.from('project_business_profiles').update({ is_current: false }).eq('project_id', id);
+    await supabase.from('project_business_profiles').insert([{
+      project_id: id,
+      what_the_company_does: auditData.business_understanding.what_the_company_does,
+      products_or_services: auditData.business_understanding.products_or_services,
+      value_proposition: auditData.business_understanding.value_proposition,
+      business_model: auditData.business_understanding.business_model,
+      industry: auditData.business_understanding.industry,
+      confidence: auditData.business_understanding.confidence,
+      is_current: true
+    }]);
+
+    // 3. Audience Profile
+    await supabase.from('project_audience_profiles').update({ is_current: false }).eq('project_id', id);
+    await supabase.from('project_audience_profiles').insert([{
+      project_id: id,
+      primary_audience: auditData.target_audience.primary_audience,
+      audience_type: auditData.target_audience.audience_type,
+      audience_intent: auditData.target_audience.audience_intent,
+      pain_points: auditData.target_audience.pain_points,
+      desired_outcomes: auditData.target_audience.desired_outcomes,
+      level_of_awareness: auditData.target_audience.level_of_awareness,
+      confidence: auditData.target_audience.confidence,
+      is_current: true
+    }]);
+
+    // 4. Website Purpose
+    await supabase.from('project_website_purposes').update({ is_current: false }).eq('project_id', id);
+    await supabase.from('project_website_purposes').insert([{
+      project_id: id,
+      main_goal: auditData.website_purpose.main_goal,
+      secondary_goals: auditData.website_purpose.secondary_goals,
+      conversion_actions: auditData.website_purpose.conversion_actions,
+      conversion_type: auditData.website_purpose.conversion_type,
+      funnel_complexity: auditData.website_purpose.funnel_complexity,
+      confidence: auditData.website_purpose.confidence,
+      is_current: true
+    }]);
+
+    // 5. Executive Summary
+    await supabase.from('project_executive_summaries').update({ is_current: false }).eq('project_id', id);
+    await supabase.from('project_executive_summaries').insert([{
+      project_id: id,
+      summary_title: auditData.executive_summary.summary_title,
+      executive_summary: auditData.executive_summary.executive_summary,
+      main_problem: auditData.executive_summary.main_problem,
+      main_opportunity: auditData.executive_summary.main_opportunity,
+      confidence: auditData.executive_summary.confidence,
+      is_current: true
+    }]);
+
+    // 6. Scores
+    const { data: scoreRecord } = await supabase.from('project_scores').insert([{
+      project_id: id,
+      overall_score: auditData.scores.overall,
+      is_current: true
+    }]).select().single();
+
+    if (scoreRecord) {
+      await supabase.from('project_score_items').insert([
+        { project_score_id: scoreRecord.id, category: 'ux', score: auditData.scores.ux },
+        { project_score_id: scoreRecord.id, category: 'ui', score: auditData.scores.ui },
+        { project_score_id: scoreRecord.id, category: 'seo', score: auditData.scores.seo },
+        { project_score_id: scoreRecord.id, category: 'cro', score: auditData.scores.cro },
+        { project_score_id: scoreRecord.id, category: 'copy', score: auditData.scores.copy }
+      ]);
+    }
+
+    // 7. Audit Findings (Critical Issues)
+    if (auditData.critical_issues.length > 0) {
+      const findings = auditData.critical_issues.map(issue => ({
+        project_id: id,
+        category: 'ux',
+        issue_title: 'Critical Issue',
+        issue_description: issue,
+        why_it_matters: 'Affects conversion and user trust',
+        impact_level: 'high',
+        status: 'active'
+      }));
+      await supabase.from('audit_findings').insert(findings);
+    }
+
+    // 8. Blueprint Pages & Sections
+    if (auditData.blueprint) {
+      await supabase.from('blueprint_pages').update({ is_current: false }).eq('project_id', id);
+      
+      for (const page of auditData.blueprint.page_structures) {
+        const { data: bpPage } = await supabase.from('blueprint_pages').insert([{
+          project_id: id,
+          page_name: page.page,
+          page_slug: page.page.toLowerCase().replace(/\s+/g, '-'),
+          is_current: true
+        }]).select().single();
+
+        if (bpPage && page.sections.length > 0) {
+          const sections = page.sections.map((s, idx) => ({
+            blueprint_page_id: bpPage.id,
+            section_name: s,
+            section_order: idx + 1,
+            purpose: `Strategic section for ${page.page}`
+          }));
+          await supabase.from('blueprint_sections').insert(sections);
+        }
+      }
+    }
+
+    // 9. Stitch Prompts
+    if (auditData.stitch_prompts && auditData.stitch_prompts.length > 0) {
+      await supabase.from('stitch_prompts').update({ is_current: false }).eq('project_id', id);
+      const prompts = auditData.stitch_prompts.map(p => ({
+        project_id: id,
+        page_name: p.page_name,
+        prompt_text: p.prompt_text || p.prompt || '',
+        sections: p.sections,
+        design_style: p.design_style,
+        conversion_goal: p.conversion_goal,
+        is_current: true
+      }));
+      await supabase.from('stitch_prompts').insert(prompts);
+    }
+  },
+
   savePreviewUrlToProject: async (id: string, previewUrl: string): Promise<void> => {
-    await projectStore.updateProject(id, {
-      preview_url: previewUrl,
-      status: 'preview_ready'
-    });
+    await projectStore.updateProject(id, { preview_url: previewUrl, status: 'preview_ready' });
   },
 
-  saveAnalysisLog: async (id: string, log: AnalysisStep[]): Promise<void> => {
-    await projectStore.updateProject(id, {
-      analysis_log: log
-    });
+  saveAnalysisLog: async (projectId: string, steps: AnalysisStep[]): Promise<void> => {
+    const { data: { session } } = await supabase.auth.getSession();
+    
+    const { data: analysisSession, error: sessionError } = await supabase
+      .from('analysis_sessions')
+      .insert([{
+        project_id: projectId,
+        started_by_user_id: session?.user.id,
+        status: 'completed',
+        started_at: new Date().toISOString(),
+        completed_at: new Date().toISOString()
+      }])
+      .select()
+      .single();
+
+    if (sessionError) throw sessionError;
+
+    const dbSteps = steps.map((step, index) => ({
+      analysis_session_id: analysisSession.id,
+      step_number: index + 1,
+      step_key: `step_${step.id}`,
+      title: step.title,
+      description: step.description,
+      status: step.status,
+      finding_text: step.finding || null,
+      started_at: step.timestamp || new Date().toISOString(),
+      completed_at: step.status === 'completed' ? (step.timestamp || new Date().toISOString()) : null
+    }));
+
+    const { error } = await supabase.from('analysis_steps').insert(dbSteps);
+    if (error) throw error;
+  },
+  
+  updateProjectNotes: async (projectId: string, content: string): Promise<void> => {
+    const { data: { session } } = await supabase.auth.getSession();
+    await supabase.from('project_notes').insert([{
+      project_id: projectId,
+      created_by_user_id: session?.user.id,
+      content: content
+    }]);
   },
 
-  generateProjectContent: async (id: string, pages: ContentPage[]): Promise<void> => {
-    await projectStore.updateProject(id, {
-      content_pages: pages,
-      status: 'content_generated'
-    });
-  },
+  generateProjectContent: async (projectId: string, pages: ContentPage[]): Promise<void> => {
+    await supabase.from('content_pages').update({ is_current: false }).eq('project_id', projectId);
+    
+    for (const page of pages) {
+      const { data: cpPage } = await supabase.from('content_pages').insert([{
+        project_id: projectId,
+        page_name: page.page_name,
+        tone_of_voice: page.tone_of_voice,
+        page_goal: page.page_goal,
+        target_keyword: page.target_keyword,
+        is_current: true
+      }]).select().single();
 
-  updateContentField: async (id: string, pageName: string, sectionName: string, fieldName: string, value: string | string[]): Promise<void> => {
-    const project = await projectStore.getProjectById(id);
-    if (!project || !project.content_pages) return;
-
-    const updatedPages = project.content_pages.map(page => {
-      if (page.page_name !== pageName) return page;
-      return {
-        ...page,
-        sections: page.sections.map(section => {
-          if (section.section_name !== sectionName) return section;
-          return {
-            ...section,
-            content: {
-              ...section.content,
-              [fieldName]: value
-            }
-          };
-        })
-      };
-    });
-
-    await projectStore.updateProject(id, { content_pages: updatedPages });
-  },
-
-  regenerateSectionContent: async (id: string, pageName: string, sectionName: string, newContent: Record<string, string | string[]>): Promise<void> => {
-    const project = await projectStore.getProjectById(id);
-    if (!project || !project.content_pages) return;
-
-    const updatedPages = project.content_pages.map(page => {
-      if (page.page_name !== pageName) return page;
-      return {
-        ...page,
-        sections: page.sections.map(section => {
-          if (section.section_name !== sectionName) return section;
-          return {
-            ...section,
-            content: newContent
-          };
-        })
-      };
-    });
-
-    await projectStore.updateProject(id, { content_pages: updatedPages });
-  },
-
-  // ============================================================================
-  // NORMALIZED SCHEMA FUNCTIONS
-  // ============================================================================
-
-  saveProjectNote: async (projectId: string, noteData: Omit<ProjectNote, 'id' | 'created_at' | 'updated_at' | 'userId'>): Promise<ProjectNote> => {
-    try {
-      const id = doc(collection(db, `projects/${projectId}/notes`)).id;
-      const newNote: ProjectNote = {
-        ...noteData,
-        id,
-        userId: getUserId(),
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
-      };
-      await setDoc(doc(db, `projects/${projectId}/notes`, id), newNote);
-      return newNote;
-    } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, `projects/${projectId}/notes`);
-      throw error;
+      if (cpPage && page.sections.length > 0) {
+        const sections = page.sections.map((s, idx) => ({
+          content_page_id: cpPage.id,
+          section_name: s.section_name,
+          section_order: idx + 1,
+          purpose: s.purpose,
+          content_json: s.content
+        }));
+        await supabase.from('content_sections').insert(sections);
+      }
     }
   },
 
-  saveProjectDeployment: async (projectId: string, deploymentData: Omit<ProjectDeployment, 'id' | 'deployed_at'>): Promise<ProjectDeployment> => {
-    try {
-      const id = doc(collection(db, `projects/${projectId}/deployments`)).id;
-      const newDeployment: ProjectDeployment = {
-        ...deploymentData,
-        id,
-        deployed_at: new Date().toISOString()
-      };
-      await setDoc(doc(db, `projects/${projectId}/deployments`, id), newDeployment);
-      return newDeployment;
-    } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, `projects/${projectId}/deployments`);
-      throw error;
-    }
+  regenerateSectionContent: async (projectId: string, pageName: string, sectionName: string, newContent: any): Promise<void> => {
+    // Find the current content page
+    const { data: page } = await supabase
+      .from('content_pages')
+      .select('id')
+      .eq('project_id', projectId)
+      .eq('page_name', pageName)
+      .eq('is_current', true)
+      .single();
+
+    if (!page) throw new Error('Content page not found');
+
+    // Update the section
+    const { error } = await supabase
+      .from('content_sections')
+      .update({ content_json: newContent, updated_at: new Date().toISOString() })
+      .eq('content_page_id', page.id)
+      .eq('section_name', sectionName);
+
+    if (error) throw error;
   },
 
-  saveAnalysisLogStep: async (projectId: string, logData: Omit<ProjectAnalysisLog, 'id' | 'started_at'>): Promise<ProjectAnalysisLog> => {
-    try {
-      const id = doc(collection(db, `projects/${projectId}/analysis_logs`)).id;
-      const newLog: ProjectAnalysisLog = {
-        ...logData,
-        id,
-        started_at: new Date().toISOString()
-      };
-      await setDoc(doc(db, `projects/${projectId}/analysis_logs`, id), newLog);
-      return newLog;
-    } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, `projects/${projectId}/analysis_logs`);
-      throw error;
-    }
-  },
+  updateContentField: async (projectId: string, pageName: string, sectionName: string, fieldName: string, value: any): Promise<void> => {
+    // Get current section content
+    const { data: page } = await supabase
+      .from('content_pages')
+      .select('id')
+      .eq('project_id', projectId)
+      .eq('page_name', pageName)
+      .eq('is_current', true)
+      .single();
 
-  updateAnalysisLogStep: async (projectId: string, logId: string, updates: Partial<ProjectAnalysisLog>): Promise<void> => {
-    try {
-      const docRef = doc(db, `projects/${projectId}/analysis_logs`, logId);
-      const cleanUpdates = { ...updates };
-      Object.keys(cleanUpdates).forEach(key => {
-        if (cleanUpdates[key as keyof typeof cleanUpdates] === undefined) {
-          delete cleanUpdates[key as keyof typeof cleanUpdates];
-        }
-      });
-      await updateDoc(docRef, cleanUpdates);
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `projects/${projectId}/analysis_logs/${logId}`);
-      throw error;
-    }
-  },
+    if (!page) throw new Error('Content page not found');
 
-  saveProjectAudit: async (projectId: string, auditData: Omit<ProjectAudit, 'id' | 'created_at' | 'updated_at'>): Promise<ProjectAudit> => {
-    try {
-      const id = 'main'; // Usually just one audit per project
-      const newAudit: ProjectAudit = {
-        ...auditData,
-        id,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
-      };
-      await setDoc(doc(db, `projects/${projectId}/audits`, id), newAudit);
-      return newAudit;
-    } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, `projects/${projectId}/audits`);
-      throw error;
-    }
-  },
+    const { data: section } = await supabase
+      .from('content_sections')
+      .select('id, content_json')
+      .eq('content_page_id', page.id)
+      .eq('section_name', sectionName)
+      .single();
 
-  saveProjectAuditItem: async (projectId: string, itemData: Omit<ProjectAuditItem, 'id' | 'created_at' | 'updated_at'>): Promise<ProjectAuditItem> => {
-    try {
-      const id = doc(collection(db, `projects/${projectId}/audit_items`)).id;
-      const newItem: ProjectAuditItem = {
-        ...itemData,
-        id,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
-      };
-      await setDoc(doc(db, `projects/${projectId}/audit_items`, id), newItem);
-      return newItem;
-    } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, `projects/${projectId}/audit_items`);
-      throw error;
-    }
-  },
+    if (!section) throw new Error('Content section not found');
 
-  saveProjectImprovement: async (projectId: string, improvementData: Omit<ProjectImprovement, 'id' | 'created_at' | 'updated_at'>): Promise<ProjectImprovement> => {
-    try {
-      const id = doc(collection(db, `projects/${projectId}/improvements`)).id;
-      const newImprovement: ProjectImprovement = {
-        ...improvementData,
-        id,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
-      };
-      await setDoc(doc(db, `projects/${projectId}/improvements`, id), newImprovement);
-      return newImprovement;
-    } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, `projects/${projectId}/improvements`);
-      throw error;
-    }
-  },
+    const updatedContent = { ...section.content_json, [fieldName]: value };
 
-  saveProjectBlueprint: async (projectId: string, blueprintData: Omit<ProjectBlueprint, 'id' | 'created_at' | 'updated_at'>): Promise<ProjectBlueprint> => {
-    try {
-      const id = 'main';
-      const newBlueprint: ProjectBlueprint = {
-        ...blueprintData,
-        id,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
-      };
-      await setDoc(doc(db, `projects/${projectId}/blueprints`, id), newBlueprint);
-      return newBlueprint;
-    } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, `projects/${projectId}/blueprints`);
-      throw error;
-    }
-  },
-
-  saveProjectContentPage: async (projectId: string, pageData: Omit<ProjectContentPage, 'id' | 'created_at' | 'updated_at'>): Promise<ProjectContentPage> => {
-    try {
-      const id = doc(collection(db, `projects/${projectId}/content_pages`)).id;
-      const newPage: ProjectContentPage = {
-        ...pageData,
-        id,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
-      };
-      await setDoc(doc(db, `projects/${projectId}/content_pages`, id), newPage);
-      return newPage;
-    } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, `projects/${projectId}/content_pages`);
-      throw error;
-    }
-  },
-
-  saveProjectContentSection: async (projectId: string, pageId: string, sectionData: Omit<ProjectContentSection, 'id' | 'created_at' | 'updated_at'>): Promise<ProjectContentSection> => {
-    try {
-      const id = doc(collection(db, `projects/${projectId}/content_pages/${pageId}/sections`)).id;
-      const newSection: ProjectContentSection = {
-        ...sectionData,
-        id,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
-      };
-      await setDoc(doc(db, `projects/${projectId}/content_pages/${pageId}/sections`, id), newSection);
-      return newSection;
-    } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, `projects/${projectId}/content_pages/${pageId}/sections`);
-      throw error;
-    }
-  },
-
-  saveStitchPrompt: async (projectId: string, promptData: Omit<StitchPrompt, 'id' | 'created_at' | 'updated_at'>): Promise<StitchPrompt> => {
-    try {
-      const id = doc(collection(db, `projects/${projectId}/stitch_prompts`)).id;
-      const newPrompt: StitchPrompt = {
-        ...promptData,
-        id,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
-      };
-      
-      const cleanPrompt = { ...newPrompt };
-      Object.keys(cleanPrompt).forEach(key => {
-        if (cleanPrompt[key as keyof typeof cleanPrompt] === undefined) {
-          delete cleanPrompt[key as keyof typeof cleanPrompt];
-        }
-      });
-      
-      await setDoc(doc(db, `projects/${projectId}/stitch_prompts`, id), cleanPrompt);
-      return newPrompt;
-    } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, `projects/${projectId}/stitch_prompts`);
-      throw error;
-    }
-  },
-
-  updateStitchPrompt: async (projectId: string, promptId: string, updates: Partial<StitchPrompt>): Promise<void> => {
-    try {
-      const docRef = doc(db, `projects/${projectId}/stitch_prompts`, promptId);
-      const cleanUpdates = { ...updates };
-      Object.keys(cleanUpdates).forEach(key => {
-        if (cleanUpdates[key as keyof typeof cleanUpdates] === undefined) {
-          delete cleanUpdates[key as keyof typeof cleanUpdates];
-        }
-      });
-      await updateDoc(docRef, {
-        ...cleanUpdates,
-        updated_at: new Date().toISOString()
-      });
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `projects/${projectId}/stitch_prompts/${promptId}`);
-      throw error;
-    }
+    await supabase
+      .from('content_sections')
+      .update({ content_json: updatedContent, is_edited: true, updated_at: new Date().toISOString() })
+      .eq('id', section.id);
   }
 };
+
+
