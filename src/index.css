@@ -1,0 +1,45 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --color-app: #09090b;
+  --color-subtle: #0f1014;
+  --color-surface: #12141a;
+  --color-surface-2: #171922;
+  --color-elevated: #1c1f2b;
+
+  --color-border-subtle: rgba(255,255,255,0.06);
+  --color-border-default: rgba(255,255,255,0.1);
+  --color-border-strong: rgba(255,255,255,0.16);
+
+  --color-text-primary: #f5f7fb;
+  --color-text-secondary: #b4bccb;
+  --color-text-tertiary: #7d8597;
+  --color-text-muted: #636b7c;
+
+  --color-accent: #7c9cff;
+  --color-accent-hover: #93adff;
+  --color-accent-active: #6a8cff;
+
+  --color-success: #3ddc97;
+  --color-warning: #ffb547;
+  --color-danger: #ff6b7a;
+  --color-info: #53b8ff;
+  
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+  
+  --radius-sm: 12px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+  --radius-2xl: 28px;
+  --radius-pill: 999px;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--color-app);
+  color: var(--color-text-primary);
+}
+
