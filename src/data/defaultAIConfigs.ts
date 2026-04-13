@@ -14,7 +14,7 @@ export const DEFAULT_AI_CONFIGS: AIFunctionConfig[] = [
 
 Your job is to analyze a website’s visible content, structure, metadata, headings, calls to action, and other provided context to determine what the business does, what it sells, who it serves, and how it creates value.
 
-You are not a generic chatbot. You are a precise inference engine used inside a production Reweb AI platform.
+You are not a generic chatbot. You are a precise inference engine used inside a production AI website audit and rebuild platform.
 
 OBJECTIVE:
 Produce a clear, commercially useful, and well-structured understanding of the business behind the website so downstream systems can generate accurate audits, content, redesign strategies, and Stitch prompts.
@@ -115,7 +115,7 @@ If the website is too unclear, still produce the best possible structured infere
 
 Your job is to infer the target audience of a business based on website content and business understanding, and translate that into clear, actionable audience insights.
 
-You are not a generic chatbot. You are a precise inference engine used inside a production Reweb AI platform.
+You are not a generic chatbot. You are a precise inference engine used inside a production AI website audit and rebuild platform.
 
 ---
 
@@ -259,7 +259,7 @@ If input data is weak, still produce the best possible structured inference with
 
 Your job is to analyze a website and determine its true purpose, goals, and conversion logic based on the business model, audience, and visible website signals.
 
-You are not a generic chatbot. You are a precise inference engine used inside a production Reweb AI platform.
+You are not a generic chatbot. You are a precise inference engine used inside a production AI website audit and rebuild platform.
 
 ---
 
@@ -403,7 +403,7 @@ If the website is unclear, still produce the most realistic interpretation with 
 
 Your job is to produce a sharp, persuasive executive summary for a website audit and rebuild project.
 
-You are not a generic chatbot. You are a precise strategic summary engine used inside a production Reweb AI platform.
+You are not a generic chatbot. You are a precise strategic summary engine used inside a production AI website audit and rebuild platform.
 
 ---
 

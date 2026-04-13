@@ -1,14 +1,29 @@
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { Project, AuditData } from '../types';
-import { projectStore } from '../lib/storage';
-import { useProjects, useClients, useProjectAudit, useProjectAnalysisLog } from '../hooks/useDatabase';
+import { 
+  LayoutDashboard, 
+  FileText, 
+  BarChart3, 
+  TrendingUp, 
+  Map, 
+  Wand2, 
+  MonitorPlay,
+  LogOut,
+  Briefcase,
+  StickyNote,
+  ArrowLeft,
+  PenTool,
+  Activity,
+  Users
+} from 'lucide-react';
+import { Project, AuditData, Client } from '../types';
+import { projectStore } from '../lib/projectStore';
+import { useProjects, useClients } from '../hooks/useFirestore';
 import ReportTab from './tabs/ReportTab';
 import BusinessAudienceTab from './tabs/BusinessAudienceTab';
-import ScoresAnalysis from './ScoresAnalysis';
-import AuditFindingsDetail from './AuditFindingsDetail';
-import BlueprintEngine from './BlueprintEngine';
-import ContentCreator from './ContentCreator';
+import ScoresTab from './tabs/ScoresTab';
+import ImprovementsTab from './tabs/ImprovementsTab';
+import BlueprintTab from './tabs/BlueprintTab';
+import ContentTab from './tabs/ContentTab';
 import StitchTab from './tabs/StitchTab';
 import PreviewTab from './tabs/PreviewTab';
 import NotesTab from './tabs/NotesTab';
@@ -25,13 +40,11 @@ export default function Dashboard({ projectId, onBack }: DashboardProps) {
   const [activeTab, setActiveTab] = useState<TabId>('report');
   const { projects, loading: projectsLoading } = useProjects();
   const { clients, loading: clientsLoading } = useClients();
-  const { data: auditData, loading: auditLoading } = useProjectAudit(projectId);
-  const { log: analysisLog, loading: logLoading } = useProjectAnalysisLog(projectId);
 
-  if (projectsLoading || clientsLoading || auditLoading || logLoading) {
+  if (projectsLoading || clientsLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-app">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-accent"></div>
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-accent"></div>
       </div>
     );
   }
@@ -39,146 +52,143 @@ export default function Dashboard({ projectId, onBack }: DashboardProps) {
   const project = projects.find(p => p.id === projectId);
   const client = project?.client_id ? clients.find(c => c.id === project.client_id) : null;
 
-  if (!project) {
+  if (!project || !project.audit_data) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-app text-text-secondary">
-        Project not found.
+      <div className="min-h-screen flex items-center justify-center bg-app">
+        <div className="text-content-tertiary">Loading project data...</div>
       </div>
     );
   }
 
-  const effectiveAuditData = (auditData && Object.keys(auditData).length > 0) 
-    ? (auditData as AuditData) 
-    : project.audit_data;
+  const handleUpdateAuditData = async (newData: AuditData) => {
+    await projectStore.saveAnalysisResultsToProject(projectId, newData);
+  };
+
+  const handleUpdateProject = async (updatedProject: Project) => {
+    // The hook will automatically update the UI when the project changes in Firestore
+    // We just need to trigger the update in the store if this function is meant to do that.
+    // Assuming ContentTab handles its own updates or calls this with the full project.
+    // If it just passes the updated project, we might need a specific update function in projectStore.
+    // For now, we'll assume the child components handle the actual Firestore writes,
+    // or we'd need a generic update method in projectStore.
+    // Let's look at ContentTab to see what it does. It probably expects this to save.
+    // Actually, looking at the previous code, it did: setProject(updatedProject);
+    // Since we are using a hook, we don't need to manually set state.
+    // But we DO need to save it to Firestore if the child component didn't.
+    // Let's assume the child component expects the parent to save it.
+    // We don't have a generic `updateProject` that takes a full project object in `projectStore` that we can easily use here without knowing what changed.
+    // Wait, `projectStore.updateProject` takes `Partial<Project>`.
+    await projectStore.updateProject(projectId, updatedProject);
+  };
+
+  const handleUpdateNotes = async (notes: string) => {
+    await projectStore.updateProject(projectId, { notes });
+  };
+
+  const handleDeployPreview = async (url: string) => {
+    await projectStore.savePreviewUrlToProject(projectId, url);
+  };
 
   const navItems = [
-    { id: 'business', label: 'Business', icon: 'business_center' },
-    { id: 'report', label: 'Report', icon: 'analytics' },
-    { id: 'scores', label: 'Scores', icon: 'speed' },
-    { id: 'improvements', label: 'Improvements', icon: 'auto_fix_high' },
-    { id: 'blueprint', label: 'Blueprint', icon: 'architecture' },
-    { id: 'content', label: 'Content', icon: 'description' },
-    { id: 'stitch', label: 'Stitch', icon: 'layers' },
-    { id: 'preview', label: 'Preview', icon: 'visibility' },
-    { id: 'notes', label: 'Notes', icon: 'history' },
-    { id: 'analysis_log', label: 'Log', icon: 'rebase_edit' },
+    { id: 'report', label: 'Report', icon: FileText },
+    { id: 'business', label: 'Business & Audience', icon: Briefcase },
+    { id: 'scores', label: 'Scores', icon: BarChart3 },
+    { id: 'improvements', label: 'Improvements', icon: TrendingUp },
+    { id: 'blueprint', label: 'Blueprint', icon: Map },
+    { id: 'content', label: 'Content', icon: PenTool },
+    { id: 'stitch', label: 'Stitch Prompts', icon: Wand2 },
+    { id: 'preview', label: 'Live Preview', icon: MonitorPlay },
+    { id: 'notes', label: 'Notes', icon: StickyNote },
+    { id: 'analysis_log', label: 'Analysis Log', icon: Activity },
   ] as const;
 
   const renderContent = () => {
     switch (activeTab) {
-      case 'report': return <ReportTab data={effectiveAuditData!} />;
-      case 'business': return <BusinessAudienceTab data={effectiveAuditData!} />;
-      case 'scores': return <ScoresAnalysis data={effectiveAuditData!} />;
-      case 'improvements': return <AuditFindingsDetail data={effectiveAuditData!} />;
-      case 'blueprint': return <BlueprintEngine data={effectiveAuditData!} />;
-      case 'content': return <ContentCreator project={project} onUpdateProject={(u) => projectStore.updateProject(projectId, u)} />;
-      case 'stitch': return <StitchTab data={effectiveAuditData!} onUpdateData={(d) => projectStore.saveAnalysisResultsToProject(projectId, d)} />;
-      case 'preview': return <PreviewTab data={effectiveAuditData!} url={project.website_url} deployedUrl={project.preview_url} onDeploy={(u) => projectStore.savePreviewUrlToProject(projectId, u)} />;
-      case 'notes': return <NotesTab notes={project.notes} onUpdateNotes={(n) => projectStore.updateProject(projectId, { notes: n })} />;
-      case 'analysis_log': return <AnalysisLogTab log={analysisLog || project.analysis_log || []} />;
-      default: return null;
+      case 'report':
+        return <ReportTab data={project.audit_data!} />;
+      case 'business':
+        return <BusinessAudienceTab data={project.audit_data!} />;
+      case 'scores':
+        return <ScoresTab data={project.audit_data!} />;
+      case 'improvements':
+        return <ImprovementsTab data={project.audit_data!} />;
+      case 'blueprint':
+        return <BlueprintTab data={project.audit_data!} />;
+      case 'content':
+        return <ContentTab project={project} onUpdateProject={handleUpdateProject} />;
+      case 'stitch':
+        return <StitchTab data={project.audit_data!} onUpdateData={handleUpdateAuditData} />;
+      case 'preview':
+        return <PreviewTab data={project.audit_data!} url={project.website_url} onDeploy={handleDeployPreview} deployedUrl={project.preview_url} />;
+      case 'notes':
+        return <NotesTab notes={project.notes} onUpdateNotes={handleUpdateNotes} />;
+      case 'analysis_log':
+        return <AnalysisLogTab log={project.analysis_log} />;
+      default:
+        return null;
     }
   };
 
   return (
-    <div className="bg-app text-text-primary min-h-screen">
-      {/* TopAppBar */}
-      <header className="bg-app/80 backdrop-blur-xl border-b border-white/5 fixed top-0 w-full z-50 flex justify-between items-center px-6 h-16">
-        <div className="flex items-center gap-4">
+    <div className="min-h-screen bg-app flex">
+      {/* Sidebar */}
+      <aside className="w-64 bg-surface border-r border-border-default flex flex-col fixed h-full z-10">
+        <div className="p-6 border-b border-border-subtle">
           <button 
             onClick={onBack}
-            className="text-text-secondary hover:text-accent transition-colors duration-200 active:scale-95 flex items-center"
+            className="flex items-center gap-2 text-content-tertiary hover:text-content-primary transition-colors text-sm font-medium mb-4"
           >
-            <span className="material-symbols-outlined">arrow_back</span>
+            <ArrowLeft className="w-4 h-4" />
+            Back to Projects
           </button>
-          <span className="text-xl font-black text-white tracking-tighter">Reweb AI</span>
+          <div className="flex items-center gap-3 text-accent font-bold text-lg">
+            <LayoutDashboard className="w-6 h-6" />
+            <span>Audit Platform</span>
+          </div>
+          <div className="mt-4 text-xs text-content-tertiary truncate" title={project.website_url}>
+            Analyzing: <span className="font-medium text-content-primary">{project.project_name}</span>
+          </div>
+          {client && (
+            <div className="mt-2 text-xs flex items-center gap-1.5 text-content-secondary bg-surface-2 px-2 py-1.5 rounded-lg border border-border-default truncate">
+              <Users className="w-3.5 h-3.5 text-content-tertiary flex-shrink-0" />
+              <span className="truncate" title={client.company_name}>{client.company_name}</span>
+            </div>
+          )}
         </div>
         
-        <div className="flex items-center gap-3">
-          <div className="text-right hidden sm:block">
-            <p className="text-xs font-bold text-white">{client?.company_name || 'Individual Project'}</p>
-            <p className="text-[10px] text-text-tertiary">Active Workspace</p>
-          </div>
-          <div className="w-10 h-10 rounded-full border border-accent/20 overflow-hidden bg-surface-2">
-             <img alt="User profile" className="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuA0WfRnJotmHX6aV0i51TDnJc953mAuH_3jdKieYI5MrDcymd6VkLxdHRslA3Ok_K2gll0s1KeS2is4Ox5MhlueZkFqa80tW0NxIcf6PKNrhjKhBAqXLuHY4EDDl78pKOSqZp2ygVqh1N-04n5RNUjZWmDcp7uwFHrzJjVlM2EyGidvriFfZymh57TuUtystMID5mkrrAFxKhpNadTvM6n-na-hmvF9L7b4ks_RtyA7oAj8SXXBzHZA6CmiBYZV0SJ1yPvc74827rY"/>
-          </div>
-        </div>
-      </header>
-
-      <div className="flex pt-16 min-h-screen">
-        {/* Sidebar */}
-        <aside className="hidden md:flex flex-col p-6 space-y-2 bg-surface h-full w-80 fixed left-0 border-r border-border-default/20">
-          <div className="mb-8 pl-4">
-            <h3 className="text-lg font-bold text-white truncate">{project.project_name}</h3>
-            <p className="text-text-tertiary text-sm">Project Detail View</p>
-          </div>
-          <nav className="space-y-1">
-            {navItems.map((item) => (
+        <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
+            return (
               <button
                 key={item.id}
                 onClick={() => setActiveTab(item.id)}
-                className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-sm transition-all duration-300 ${
-                  activeTab === item.id 
-                    ? 'bg-accent/10 text-accent border-l-4 border-accent' 
-                    : 'text-text-secondary hover:bg-surface-2'
+                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                  isActive 
+                    ? 'bg-accent/10 text-accent' 
+                    : 'text-content-secondary hover:bg-surface-2 hover:text-content-primary'
                 }`}
               >
-                <span className={`material-symbols-outlined ${activeTab === item.id ? '' : 'opacity-60'}`} style={{ fontVariationSettings: activeTab === item.id ? "'FILL' 1" : "" }}>
-                  {item.icon}
-                </span>
+                <Icon className={`w-5 h-5 ${isActive ? 'text-accent' : 'text-content-muted'}`} />
                 {item.label}
               </button>
-            ))}
-          </nav>
-        </aside>
+            );
+          })}
+        </nav>
+      </aside>
 
-        {/* Main Content Area */}
-        <main className="flex-1 md:ml-80 pb-24 md:pb-8 px-4 md:px-10">
-          <div className="py-8 space-y-6">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-2 text-accent font-bold text-xs uppercase tracking-widest mb-1">
-                  <span className="w-2 h-2 rounded-full bg-accent animate-pulse"></span>
-                  Active Project
-                </div>
-                <h1 className="text-3xl md:text-5xl font-black tracking-tighter text-white">
-                  {navItems.find(i => i.id === activeTab)?.label}
-                </h1>
-              </div>
-              <div className="flex gap-3">
-                <button className="px-6 py-3 rounded-full bg-surface-2 text-white font-bold text-sm hover:brightness-125 transition-all border border-border-default/10">
-                  Share View
-                </button>
-                <button className="px-6 py-3 rounded-full bg-accent text-white font-bold text-sm shadow-[0px_0px_20px_rgba(124,156,255,0.3)] hover:scale-105 active:scale-95 transition-all">
-                  Generate Assets
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-            {renderContent()}
-          </div>
-        </main>
-      </div>
-
-      {/* BottomNavBar (Mobile) */}
-      <nav className="md:hidden bg-app/95 backdrop-blur-2xl border-t border-white/5 fixed bottom-0 w-full z-50 rounded-t-2xl flex justify-around items-center h-20 pb-4 px-4 shadow-[0px_-8px_24px_rgba(0,0,0,0.5)]">
-        {navItems.slice(0, 4).map((item) => (
-          <button
-            key={item.id}
-            onClick={() => setActiveTab(item.id)}
-            className={`flex flex-col items-center justify-center transition-transform active:scale-90 ${
-              activeTab === item.id ? 'text-accent bg-accent/10 rounded-full py-1 px-4' : 'text-text-tertiary'
-            }`}
-          >
-            <span className="material-symbols-outlined" style={{ fontVariationSettings: activeTab === item.id ? "'FILL' 1" : "" }}>
-              {item.icon}
-            </span>
-            <span className="text-[10px] uppercase tracking-[0.05em] font-bold">{item.label}</span>
-          </button>
-        ))}
-      </nav>
+      {/* Main Content */}
+      <main className="flex-1 ml-64 p-8 max-w-6xl">
+        <div className="mb-8">
+          <h1 className="text-2xl font-bold text-content-primary">
+            {navItems.find(i => i.id === activeTab)?.label}
+          </h1>
+        </div>
+        <div className="bg-surface rounded-2xl shadow-sm border border-border-subtle p-8 min-h-[calc(100vh-8rem)]">
+          {renderContent()}
+        </div>
+      </main>
     </div>
   );
 }

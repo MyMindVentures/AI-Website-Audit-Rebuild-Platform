@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Project, ContentPage, ContentSection } from '../../types';
-import { projectStore } from '../../lib/storage';
+import { projectStore } from '../../lib/projectStore';
 import { aiService } from '../../services/aiService';
 import { 
   PenTool, 
@@ -40,12 +40,11 @@ export default function ContentTab({ project, onUpdateProject }: ContentTabProps
   }, [pages, selectedPage]);
 
   const handleGenerateAll = async () => {
-    if (!project.audit_data) return;
     setIsGeneratingAll(true);
     
     try {
       const generatedPages: ContentPage[] = [];
-      const sitemap = project.audit_data.blueprint.sitemap || [];
+      const sitemap = project.audit_data?.blueprint.sitemap || [];
       
       for (const item of sitemap) {
         const pageDetails = JSON.stringify({
@@ -53,8 +52,8 @@ export default function ContentTab({ project, onUpdateProject }: ContentTabProps
           page_goal: `Drive conversions for ${item.name}`,
           tone_of_voice: tone,
           target_keyword: `${item.name.toLowerCase()} software`,
-          business_context: project.audit_data.business_understanding,
-          target_audience: project.audit_data.target_audience
+          business_context: project.audit_data?.business_understanding,
+          target_audience: project.audit_data?.target_audience
         });
         
         const result = await aiService.generatePageContent(pageDetails);

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
-import { clientStore } from '../lib/storage';
+import { clientStore } from '../lib/clientStore';
 
 interface NewClientModalProps {
   onClose: () => void;

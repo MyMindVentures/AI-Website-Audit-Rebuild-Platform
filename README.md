@@ -1,35 +1,50 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# AuditOS - Project Overview & Developer Guide
 
-# Reweb AI
+## Overview
+AuditOS is an AI-powered website audit and rebuild platform. It analyzes target websites, generates business insights, identifies critical issues, and produces AI-driven content and UI component prompts (Stitch prompts) for website redesigns.
 
-This contains everything you need to run your app locally.
+## Environment Setup
+1. **Prerequisites**: Node.js (v18+), npm.
+2. **Installation**:
+   ```bash
+   npm install
+   ```
+3. **Environment Variables**:
+   Create a `.env` file based on `.env.example` (if present) or ensure Firebase configuration is provided via `firebase-applet-config.json` or environment variables.
+   Required variables typically include:
+   - `VITE_FIREBASE_API_KEY`
+   - `VITE_FIREBASE_AUTH_DOMAIN`
+   - `VITE_FIREBASE_PROJECT_ID`
 
-View your app in AI Studio: https://ai.studio/apps/2d6eb822-b702-4f50-961d-354677e614c5
+## Build, Run, and Test Instructions
+- **Development Server**:
+  ```bash
+  npm run dev
+  ```
+  Runs the app in development mode on port 3000.
+- **Production Build**:
+  ```bash
+  npm run build
+  ```
+  Builds the app for production to the `dist` folder.
+- **Linting**:
+  ```bash
+  npm run lint
+  ```
+- **Testing**:
+  *(Note: Test suite to be implemented. All new functions must include unit tests covering normal, edge, and failure cases.)*
+  ```bash
+  npm run test
+  ```
 
-## Run Locally
+## CI/CD Flow
+1. **Pre-commit**: Developers must run linting, formatting, and type-checking before committing.
+2. **Pull Request**: Automated checks run `npm run lint` and `npm run build`.
+3. **Merge**: Merging to the `main` branch triggers a production build and deployment to the hosting environment (e.g., Firebase Hosting or Vercel).
 
-**Prerequisites:**  Node.js
-
-
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
-
-## Authentication (Google Auth)
-
-This project uses Supabase for authentication. To enable Google Sign-In:
-
-1.  **Google Cloud Console Setup**:
-    *   Navigate to your [Google Cloud Console](https://console.cloud.google.com/).
-    *   Create OAuth 2.0 Credentials (Web Application).
-    *   Add the following Authorized Redirect URI: `https://mtsoonzmedseuvnflydg.supabase.co/auth/v1/callback`.
-2.  **Supabase Dashboard Setup**:
-    *   Navigate to your [Supabase Dashboard](https://supabase.com/dashboard/project/mtsoonzmedseuvnflydg).
-    *   Go to **Authentication** > **Providers** > **Google**.
-    *   Toggle it **ON** and input your **Client ID** and **Client Secret** from Google.
-3.  **App Verification**:
-    *   The login button in `App.tsx` is already configured to use Google Auth via `supabase.auth.signInWithOAuth`.
+## Contribution Guide
+1. **Adhere to Guardrails**: All contributions MUST strictly follow the rules defined in `AGENTS.md`.
+2. **Branching**: Use feature branches (`feature/your-feature-name`).
+3. **Documentation**: Update `INDEX.md`, `API_CONTRACTS.md`, and inline JSDoc comments for any architectural or functional changes.
+4. **Changelog**: Add an entry to `CHANGELOG.md` for every significant diff.
+5. **Testing**: Ensure all new logic is covered by tests.

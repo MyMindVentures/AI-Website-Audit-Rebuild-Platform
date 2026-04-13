@@ -1,9 +1,21 @@
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { AIFunctionConfig } from '../types';
+import { AIFunctionConfig, AIFunctionGroup } from '../types';
 import { aiConfigStore } from '../lib/aiConfigStore';
-import { runAIFunction } from '../services/aiService';
-import ConfirmModal from './ui/ConfirmModal';
+import { aiService, runAIFunction } from '../services/aiService';
+import { 
+  Settings, 
+  Search, 
+  Filter, 
+  RotateCcw, 
+  Save, 
+  Play, 
+  Copy, 
+  CheckCircle2,
+  Cpu,
+  MessageSquare,
+  SlidersHorizontal,
+  ArrowLeft
+} from 'lucide-react';
 
 interface AIControlsProps {
   onBack: () => void;
@@ -17,6 +29,8 @@ const MODELS: Record<string, string[]> = {
   custom: ['custom-model-1']
 };
 
+import ConfirmModal from './ui/ConfirmModal';
+
 export default function AIControls({ onBack }: AIControlsProps) {
   const [configs, setConfigs] = useState<AIFunctionConfig[]>([]);
   const [selectedConfigId, setSelectedConfigId] = useState<string | null>(null);
@@ -24,7 +38,7 @@ export default function AIControls({ onBack }: AIControlsProps) {
   const [groupFilter, setGroupFilter] = useState<string>('All');
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [showResetAllConfirm, setShowResetAllConfirm] = useState(false);
-
+  
   // Editor state
   const [editedConfig, setEditedConfig] = useState<AIFunctionConfig | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -42,11 +56,14 @@ export default function AIControls({ onBack }: AIControlsProps) {
 
   const loadConfigs = () => {
     let loadedConfigs = aiConfigStore.listAIFunctionConfigs();
+    
+    // Auto-update configs if they are on version 1 or 2 (the old prompts)
     const hasOldConfigs = loadedConfigs.some(c => c.version < 3);
     if (hasOldConfigs) {
       aiConfigStore.resetAllAIFunctionConfigs();
       loadedConfigs = aiConfigStore.listAIFunctionConfigs();
     }
+
     setConfigs(loadedConfigs);
     if (!selectedConfigId && loadedConfigs.length > 0) {
       handleSelectConfig(loadedConfigs[0]);
@@ -66,6 +83,7 @@ export default function AIControls({ onBack }: AIControlsProps) {
   const handleSave = () => {
     if (!editedConfig) return;
     setIsSaving(true);
+    
     setTimeout(() => {
       aiConfigStore.updateAIFunctionConfig(editedConfig.function_id, editedConfig);
       loadConfigs();
@@ -92,16 +110,20 @@ export default function AIControls({ onBack }: AIControlsProps) {
     if (!editedConfig) return;
     setIsTesting(true);
     setTestOutput('');
+    
     try {
       let variables = {};
       try {
         variables = JSON.parse(testInput || '{}');
-      } catch {
+      } catch (e) {
         setTestOutput('Invalid JSON in input variables.');
         setIsTesting(false);
         return;
       }
+
+      // Save the config temporarily so runAIFunction uses the edited version
       aiConfigStore.updateAIFunctionConfig(editedConfig.function_id, editedConfig);
+
       const result = await runAIFunction(editedConfig.function_id, variables);
       setTestOutput(typeof result === 'string' ? result : JSON.stringify(result, null, 2));
     } catch (error: any) {
@@ -112,419 +134,342 @@ export default function AIControls({ onBack }: AIControlsProps) {
   };
 
   const groups = ['All', ...Array.from(new Set(configs.map(c => c.group)))];
+
   const filteredConfigs = configs.filter(c => {
-    const matchesSearch = c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    const matchesSearch = c.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
                           c.description.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesGroup = groupFilter === 'All' || c.group === groupFilter;
     return matchesSearch && matchesGroup;
   });
 
   return (
-    <div className="bg-app text-white min-h-screen flex flex-col relative overflow-hidden">
-      {/* Background Ambience */}
-      <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-accent/5 blur-[120px] rounded-full pointer-events-none" />
-      <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-purple-500/5 blur-[100px] rounded-full pointer-events-none" />
-
-      {/* Enterprise Header */}
-      <motion.header 
-        initial={{ y: -20, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        className="fixed top-0 w-full z-50 bg-app/40 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-8"
-      >
-        <div className="flex items-center gap-6">
+    <div className="min-h-screen bg-app flex flex-col">
+      {/* Top Bar */}
+      <header className="bg-surface border-b border-border-default px-6 py-4 flex items-center justify-between sticky top-0 z-20">
+        <div className="flex items-center gap-4">
           <button 
             onClick={onBack}
-            className="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-text-muted hover:text-white hover:bg-white/10 transition-all active:scale-90"
+            className="p-2 text-content-tertiary hover:text-content-primary hover:bg-surface-2 rounded-lg transition-colors"
           >
-            <span className="material-symbols-outlined text-sm">arrow_back</span>
+            <ArrowLeft className="w-5 h-5" />
           </button>
-          <div className="flex flex-col">
-            <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-accent text-lg" style={{ fontVariationSettings: "'FILL' 1" }}>psychology</span>
-              <span className="font-headline font-black text-lg tracking-tight uppercase tabular-nums">Neural Core</span>
-            </div>
+          <div>
+            <h1 className="text-xl font-bold text-content-primary flex items-center gap-2">
+              <Cpu className="w-6 h-6 text-accent" />
+              AI Controls
+            </h1>
+            <p className="text-sm text-content-tertiary">Manage prompts, models, and behavior for every AI function</p>
           </div>
         </div>
-
         <div className="flex items-center gap-4">
           <button
             onClick={() => setShowResetAllConfirm(true)}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-[10px] font-black uppercase tracking-widest hover:bg-red-500/20 transition-all active:scale-95"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-surface border border-border-default text-danger text-sm font-medium rounded-lg hover:bg-danger/10 transition-colors"
           >
-            <span className="material-symbols-outlined text-sm">restart_alt</span>
-            System Purge
+            <RotateCcw className="w-4 h-4" />
+            Reset All to Defaults
           </button>
         </div>
-      </motion.header>
+      </header>
 
-      <div className="flex-1 flex pt-16 overflow-hidden">
-        {/* Terminal Sidebar */}
-        <aside className="w-80 border-r border-white/5 bg-surface/20 backdrop-blur-md flex flex-col">
-          <div className="p-6 space-y-4">
-            <div className="relative group">
-              <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-text-muted text-sm">search</span>
+      <div className="flex-1 flex overflow-hidden">
+        {/* Left Panel: List */}
+        <div className="w-80 bg-surface border-r border-border-default flex flex-col h-full">
+          <div className="p-4 border-b border-border-subtle space-y-3">
+            <div className="relative">
+              <Search className="w-4 h-4 text-content-muted absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
-                placeholder="Filter engine modules..."
+                placeholder="Search functions..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-white/5 border border-white/5 rounded-xl pl-11 pr-4 py-3 text-xs text-white placeholder:text-white/20 focus:bg-white/10 focus:border-accent/30 outline-none transition-all"
+                className="w-full pl-9 pr-4 py-2 bg-app border border-border-default rounded-lg text-sm focus:ring-2 focus:ring-accent focus:bg-surface outline-none transition-all text-content-primary placeholder-content-muted"
               />
             </div>
-            <div className="relative">
+            <div className="flex items-center gap-2">
+              <Filter className="w-4 h-4 text-content-muted" />
               <select
                 value={groupFilter}
                 onChange={(e) => setGroupFilter(e.target.value)}
-                className="w-full appearance-none bg-white/5 border border-white/5 rounded-xl px-5 py-3 text-[10px] font-black uppercase tracking-widest text-text-muted cursor-pointer hover:bg-white/10 outline-none transition-all"
+                className="flex-1 bg-app border border-border-default text-content-secondary text-sm rounded-lg p-2 focus:ring-accent focus:border-accent outline-none appearance-none"
               >
-                {groups.map(g => <option key={g} value={g} className="bg-app">{g}</option>)}
+                {groups.map(g => <option key={g} value={g}>{g}</option>)}
               </select>
-              <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-text-muted text-sm pointer-events-none">filter_list</span>
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto px-3 pb-8 space-y-1 custom-scrollbar">
-            <div className="px-3 mb-2 flex items-center justify-between">
-              <span className="text-[9px] font-black uppercase tracking-[0.2em] text-text-muted/50">Active Components</span>
-              <span className="text-[9px] font-bold text-accent tabular-nums">{filteredConfigs.length} Nodes</span>
-            </div>
+          <div className="flex-1 overflow-y-auto p-2 space-y-1">
             {filteredConfigs.map(config => (
               <button
                 key={config.function_id}
                 onClick={() => handleSelectConfig(config)}
-                className={`w-full text-left p-4 rounded-2xl transition-all duration-300 group relative ${
+                className={`w-full text-left p-3 rounded-xl transition-all ${
                   selectedConfigId === config.function_id
-                    ? 'bg-accent/10 border border-accent/20'
-                    : 'border border-transparent hover:bg-white/5'
+                    ? 'bg-accent/10 border border-accent/20 shadow-sm'
+                    : 'hover:bg-surface-2 border border-transparent'
                 }`}
               >
-                <div className="flex items-start justify-between mb-1.5">
-                  <h3 className={`text-xs font-bold transition-colors ${
-                    selectedConfigId === config.function_id ? 'text-white' : 'text-text-muted group-hover:text-white'
+                <div className="flex items-start justify-between mb-1">
+                  <h3 className={`text-sm font-semibold truncate pr-2 ${
+                    selectedConfigId === config.function_id ? 'text-accent' : 'text-content-primary'
                   }`}>
                     {config.name}
                   </h3>
-                  <div className={`w-1.5 h-1.5 rounded-full mt-1 ${
-                    config.is_enabled ? 'bg-accent shadow-[0_0_8px_rgba(124,156,255,0.4)]' : 'bg-white/10'
-                  }`} />
+                  <div className={`w-2 h-2 rounded-full mt-1.5 flex-shrink-0 ${config.is_enabled ? 'bg-success' : 'bg-surface-2'}`} />
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-[9px] font-medium text-text-tertiary uppercase tracking-tighter">{config.model}</span>
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="text-content-tertiary truncate">{config.model}</span>
                   {config.is_customized && (
-                    <span className="text-[8px] font-black text-accent uppercase tracking-widest bg-accent/10 px-1.5 rounded">MOD</span>
+                    <span className="px-1.5 py-0.5 bg-warning/20 text-warning rounded text-[10px] font-medium">
+                      Edited
+                    </span>
                   )}
                 </div>
               </button>
             ))}
           </div>
-        </aside>
+        </div>
 
-        {/* Neural Stage */}
-        <main className="flex-1 overflow-y-auto relative p-10 custom-scrollbar">
-          <AnimatePresence mode="wait">
-            {editedConfig ? (
-              <motion.div 
-                key={editedConfig.function_id}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                className="max-w-4xl mx-auto space-y-12"
-              >
-                {/* Module Header */}
-                <div className="flex items-end justify-between">
-                  <div className="space-y-4">
-                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/10 border border-accent/20 text-accent text-[10px] font-black uppercase tracking-[0.2em]">
-                      <span className="material-symbols-outlined text-xs">settings_input_component</span>
+        {/* Right Panel: Editor */}
+        <div className="flex-1 overflow-y-auto bg-app p-8">
+          {editedConfig ? (
+            <div className="max-w-4xl mx-auto space-y-6">
+              
+              {/* Header Card */}
+              <div className="bg-surface rounded-2xl p-6 shadow-sm border border-border-default flex items-start justify-between">
+                <div>
+                  <div className="flex items-center gap-3 mb-2">
+                    <span className="px-2.5 py-1 bg-accent/20 text-accent text-xs font-bold uppercase tracking-wider rounded-md">
                       {editedConfig.group}
-                    </div>
-                    <div>
-                      <h2 className="text-4xl font-black tracking-tighter text-white mb-2">{editedConfig.name}</h2>
-                      <p className="text-sm text-text-muted max-w-md leading-relaxed">{editedConfig.description}</p>
-                    </div>
-                  </div>
-                  
-                  <div className="flex flex-col items-end gap-3 pb-2">
-                    <span className="text-[10px] font-black text-text-muted uppercase tracking-widest lowercase">Status Check</span>
-                    <button 
-                      onClick={() => setEditedConfig({...editedConfig, is_enabled: !editedConfig.is_enabled})}
-                      className={`relative w-14 h-7 rounded-full transition-all duration-500 border ${
-                        editedConfig.is_enabled ? 'bg-accent/20 border-accent/40 shadow-[0_0_20px_rgba(124,156,255,0.2)]' : 'bg-white/5 border-white/10'
-                      }`}
-                    >
-                      <div className={`absolute top-1 transition-all duration-500 w-5 h-5 rounded-full ${
-                        editedConfig.is_enabled ? 'right-1 bg-accent' : 'left-1 bg-white/20'
-                      }`} />
-                    </button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-12 gap-8">
-                  {/* Protocol Editors */}
-                  <div className="col-span-12 lg:col-span-8 space-y-8">
-                    {/* System Prompt */}
-                    <div className="bg-surface/40 backdrop-blur-2xl border border-white/5 rounded-3xl overflow-hidden">
-                      <div className="px-6 py-4 border-b border-white/5 flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <span className="material-symbols-outlined text-accent text-sm">terminal</span>
-                          <span className="text-[10px] font-black uppercase tracking-widest text-white">System Protocol</span>
-                        </div>
-                        <button
-                          onClick={() => setShowTestPanel(!showTestPanel)}
-                          className={`flex items-center gap-2 px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${
-                            showTestPanel ? 'bg-accent text-white' : 'bg-white/5 text-text-muted hover:text-white'
-                          }`}
-                        >
-                          <span className="material-symbols-outlined text-xs">science</span>
-                          Sandbox
-                        </button>
-                      </div>
-                      <div className="p-1">
-                        <textarea
-                          value={editedConfig.system_prompt}
-                          onChange={(e) => setEditedConfig({...editedConfig, system_prompt: e.target.value})}
-                          className="w-full bg-transparent p-6 text-sm font-mono leading-relaxed text-text-muted focus:text-white outline-none min-h-[300px] transition-colors resize-none"
-                          placeholder="Inject system constraints here..."
-                        />
-                      </div>
-                    </div>
-
-                    {/* Template */}
-                    <div className="bg-surface/40 backdrop-blur-2xl border border-white/5 rounded-3xl overflow-hidden">
-                      <div className="px-6 py-4 border-b border-white/5 flex items-center gap-3">
-                        <span className="material-symbols-outlined text-accent text-sm">hub</span>
-                        <span className="text-[10px] font-black uppercase tracking-widest text-white">Template Mapping</span>
-                      </div>
-                      <div className="p-1">
-                        <textarea
-                          value={editedConfig.user_prompt_template}
-                          onChange={(e) => setEditedConfig({...editedConfig, user_prompt_template: e.target.value})}
-                          className="w-full bg-transparent p-6 text-sm font-mono leading-relaxed text-text-muted focus:text-white outline-none min-h-[120px] transition-colors resize-none"
-                          placeholder="Define {{variable}} injection map..."
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Engine Config */}
-                  <div className="col-span-12 lg:col-span-4 space-y-8">
-                    {/* Core Parameters */}
-                    <div className="bg-surface/40 backdrop-blur-2xl border border-white/5 rounded-3xl p-6 space-y-6">
-                      <div className="flex items-center gap-3 mb-2">
-                        <span className="material-symbols-outlined text-accent text-lg">tune</span>
-                        <span className="text-[10px] font-black uppercase tracking-widest text-white">Parameters</span>
-                      </div>
-
-                      <div className="space-y-4">
-                        <div className="space-y-2">
-                          <label className="text-[9px] font-black uppercase tracking-widest text-text-tertiary px-1">Provider</label>
-                          <div className="relative">
-                            <select
-                              value={editedConfig.provider}
-                              onChange={(e) => {
-                                const newProvider = e.target.value;
-                                setEditedConfig({
-                                  ...editedConfig,
-                                  provider: newProvider,
-                                  model: MODELS[newProvider][0]
-                                });
-                              }}
-                              className="w-full bg-white/5 border border-white/5 rounded-xl px-4 py-3 text-xs font-bold text-white outline-none focus:border-accent/30 appearance-none cursor-pointer"
-                            >
-                              {PROVIDERS.map(p => <option key={p} value={p} className="bg-app">{p}</option>)}
-                            </select>
-                            <span className="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-text-muted text-sm pointer-events-none">expand_more</span>
-                          </div>
-                        </div>
-
-                        <div className="space-y-2">
-                          <label className="text-[9px] font-black uppercase tracking-widest text-text-tertiary px-1">Logic Model</label>
-                          <div className="relative">
-                            <select
-                              value={editedConfig.model}
-                              onChange={(e) => setEditedConfig({...editedConfig, model: e.target.value})}
-                              className="w-full bg-white/5 border border-white/5 rounded-xl px-4 py-3 text-xs font-bold text-white outline-none focus:border-accent/30 appearance-none cursor-pointer"
-                            >
-                              {MODELS[editedConfig.provider]?.map(m => <option key={m} value={m} className="bg-app">{m}</option>)}
-                            </select>
-                            <span className="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-text-muted text-sm pointer-events-none">expand_more</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="hr border-t border-white/5" />
-
-                      <div className="space-y-4">
-                        <div className="flex justify-between items-center mb-1">
-                          <label className="text-[9px] font-black uppercase tracking-widest text-text-tertiary px-1">Entropy</label>
-                          <span className="text-[10px] font-bold text-accent tabular-nums bg-accent/10 px-2 py-0.5 rounded">{editedConfig.temperature.toFixed(1)}</span>
-                        </div>
-                        <input
-                          type="range"
-                          min="0" max="1" step="0.1"
-                          value={editedConfig.temperature}
-                          onChange={(e) => setEditedConfig({...editedConfig, temperature: parseFloat(e.target.value)})}
-                          className="w-full h-1.5 bg-white/5 rounded-full appearance-none cursor-pointer accent-accent"
-                        />
-                        <div className="flex justify-between text-[8px] font-black text-text-tertiary uppercase tracking-tighter opacity-50 px-1">
-                          <span>Deterministic</span>
-                          <span>Creative</span>
-                        </div>
-                      </div>
-
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between">
-                           <label className="text-[9px] font-black uppercase tracking-widest text-text-tertiary px-1">Max Tokens</label>
-                           <input
-                             type="number"
-                             value={editedConfig.max_tokens}
-                             onChange={(e) => setEditedConfig({...editedConfig, max_tokens: parseInt(e.target.value)})}
-                             className="w-20 bg-white/5 border border-white/5 rounded-lg px-2 py-1 text-xs font-black text-white text-right outline-none focus:border-accent/30"
-                           />
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Stats Card */}
-                    <div className="bg-gradient-to-br from-accent/10 to-transparent border border-accent/10 rounded-3xl p-6">
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-1">
-                          <div className="text-[8px] font-black text-text-muted uppercase tracking-widest">Efficiency</div>
-                          <div className="text-xl font-black text-white">99.2%</div>
-                        </div>
-                        <div className="space-y-1">
-                          <div className="text-[8px] font-black text-text-muted uppercase tracking-widest">Calibration</div>
-                          <div className="text-xl font-black text-white">v{editedConfig.version}.0</div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Sandbox Overlay */}
-                <AnimatePresence>
-                  {showTestPanel && (
-                    <motion.div
-                      initial={{ opacity: 0, scale: 0.98 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.98 }}
-                      className="bg-surface border border-white/5 rounded-[32px] overflow-hidden shadow-[0_32px_64px_rgba(0,0,0,0.6)]"
-                    >
-                      <div className="px-8 py-6 border-b border-white/5 bg-white/[0.02] flex items-center justify-between">
-                         <div className="flex items-center gap-3">
-                           <div className="w-10 h-10 rounded-2xl bg-accent/10 flex items-center justify-center text-accent">
-                             <span className="material-symbols-outlined">science</span>
-                           </div>
-                           <div>
-                             <h4 className="font-headline font-black text-lg text-white">Neural Sandbox</h4>
-                             <p className="text-[10px] font-bold text-text-muted uppercase tracking-widest">Test payload diagnostics</p>
-                           </div>
-                         </div>
-                         <button onClick={() => setShowTestPanel(false)} className="text-text-muted hover:text-white transition-colors">
-                           <span className="material-symbols-outlined">close</span>
-                         </button>
-                      </div>
-                      <div className="grid grid-cols-1 md:grid-cols-2">
-                        <div className="p-8 border-r border-white/5 space-y-4">
-                          <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-widest text-text-muted">
-                            <span>Input Payload (JSON)</span>
-                            <span className="text-accent/40">Ready</span>
-                          </div>
-                          <textarea
-                            value={testInput}
-                            onChange={(e) => setTestInput(e.target.value)}
-                            className="w-full bg-white/5 border border-white/5 rounded-2xl p-6 text-sm font-mono text-white outline-none min-h-[300px] focus:border-accent/30 transition-all resize-none"
-                            placeholder='{&#10;  "data": "Sample content..."&#10;}'
-                          />
-                          <button
-                            onClick={handleTestPrompt}
-                            disabled={isTesting}
-                            className="w-full bg-white text-black font-headline font-black py-4 rounded-2xl shadow-lg hover:bg-accent hover:text-white transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2 uppercase tracking-widest text-xs"
-                          >
-                            {isTesting ? <span className="material-symbols-outlined animate-spin">sync</span> : <span className="material-symbols-outlined">play_arrow</span>}
-                            {isTesting ? 'Computing...' : 'Run Diagnostics'}
-                          </button>
-                        </div>
-                        <div className="p-8 bg-black/20 space-y-4">
-                          <div className="text-[10px] font-black uppercase tracking-widest text-text-muted">Output Stream</div>
-                          <div className="w-full h-[364px] rounded-2xl bg-white/[0.02] border border-white/5 p-6 text-xs font-mono text-text-tertiary overflow-y-auto whitespace-pre-wrap selection:bg-accent/30">
-                            {testOutput || <span className="opacity-20 flex flex-col items-center justify-center h-full gap-4"><span className="material-symbols-outlined text-4xl">terminal</span>Waiting for execution...</span>}
-                          </div>
-                        </div>
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-
-                {/* Footer Action Bar */}
-                <div className="h-40" /> {/* Spacer */}
-                <div className="fixed bottom-0 left-80 right-0 p-10 pointer-events-none z-50 flex justify-center">
-                  <motion.div 
-                    initial={{ y: 50, opacity: 0 }}
-                    animate={{ y: 0, opacity: 1 }}
-                    className="pointer-events-auto bg-surface/80 backdrop-blur-2xl border border-white/10 p-2 pl-8 rounded-full shadow-[0_32px_64px_rgba(0,0,0,0.4)] flex items-center gap-8"
-                  >
-                    <button
-                      onClick={() => setShowResetConfirm(true)}
-                      className="text-[10px] font-black uppercase tracking-widest text-text-tertiary hover:text-white transition-colors"
-                    >
-                      Reset Logic
-                    </button>
-                    <div className="w-px h-6 bg-white/10" />
-                    <button
-                      onClick={handleSave}
-                      disabled={isSaving}
-                      className={`relative px-10 py-3 rounded-full font-headline font-black text-xs uppercase tracking-widest transition-all duration-500 overflow-hidden flex items-center justify-center gap-3 ${
-                        showSaved ? 'bg-green-500 text-white' : 'bg-white text-black hover:bg-accent hover:text-white shadow-xl shadow-white/5'
-                      } disabled:opacity-50`}
-                    >
-                      {isSaving ? <span className="material-symbols-outlined animate-spin text-sm">sync</span> : null}
-                      {showSaved ? (
-                        <>
-                          <span className="material-symbols-outlined text-sm">check</span>
-                          Persisted
-                        </>
-                      ) : (
-                        <>
-                          <span className="material-symbols-outlined text-sm">save</span>
-                          Commit Changes
-                        </>
+                    </span>
+                    <h2 className="text-2xl font-bold text-content-primary flex items-center gap-2">
+                      {editedConfig.name}
+                      <span className="text-xs font-medium px-2 py-1 bg-surface-2 text-content-tertiary rounded-md border border-border-default">
+                        v{editedConfig.version}
+                      </span>
+                      {editedConfig.is_customized && (
+                        <span className="text-xs font-medium px-2 py-1 bg-accent/10 text-accent rounded-md">
+                          Customized
+                        </span>
                       )}
-                    </button>
-                  </motion.div>
+                    </h2>
+                  </div>
+                  <p className="text-content-tertiary">{editedConfig.description}</p>
+                  <div className="mt-4 flex items-center gap-4 text-xs text-content-muted">
+                    <span>ID: {editedConfig.function_id}</span>
+                    <span>•</span>
+                    <span>v{editedConfig.version}</span>
+                    <span>•</span>
+                    <span>Last updated: {new Date(editedConfig.last_updated_at).toLocaleString()}</span>
+                  </div>
                 </div>
-              </motion.div>
-            ) : (
-              <div className="h-full flex flex-col items-center justify-center text-text-tertiary gap-6 opacity-30 select-none">
-                <div className="w-32 h-32 rounded-full border-2 border-dashed border-white/20 flex items-center justify-center">
-                  <span className="material-symbols-outlined text-6xl">psychology_alt</span>
-                </div>
-                <div className="text-center">
-                   <p className="text-sm font-black uppercase tracking-[0.3em]">Protocol Idle</p>
-                   <p className="text-[10px] font-bold mt-2">Select a neural node to begin calibration</p>
+                
+                <div className="flex items-center gap-3">
+                  <label className="flex items-center cursor-pointer">
+                    <div className="relative">
+                      <input 
+                        type="checkbox" 
+                        className="sr-only" 
+                        checked={editedConfig.is_enabled}
+                        onChange={(e) => setEditedConfig({...editedConfig, is_enabled: e.target.checked})}
+                      />
+                      <div className={`block w-10 h-6 rounded-full transition-colors ${editedConfig.is_enabled ? 'bg-accent' : 'bg-surface-2'}`}></div>
+                      <div className={`dot absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition-transform ${editedConfig.is_enabled ? 'transform translate-x-4' : ''}`}></div>
+                    </div>
+                    <div className="ml-3 text-sm font-medium text-content-secondary">
+                      {editedConfig.is_enabled ? 'Enabled' : 'Disabled'}
+                    </div>
+                  </label>
                 </div>
               </div>
-            )}
-          </AnimatePresence>
-        </main>
+
+              {/* Model Settings */}
+              <div className="bg-surface rounded-2xl p-6 shadow-sm border border-border-default">
+                <h3 className="text-lg font-bold text-content-primary mb-4 flex items-center gap-2">
+                  <SlidersHorizontal className="w-5 h-5 text-content-muted" />
+                  Model Configuration
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                  <div>
+                    <label className="block text-sm font-medium text-content-secondary mb-2">Provider</label>
+                    <select
+                      value={editedConfig.provider}
+                      onChange={(e) => {
+                        const newProvider = e.target.value;
+                        setEditedConfig({
+                          ...editedConfig, 
+                          provider: newProvider,
+                          model: MODELS[newProvider][0] // Auto-select first model of new provider
+                        });
+                      }}
+                      className="w-full bg-app border border-border-default text-content-primary text-sm rounded-lg focus:ring-accent focus:border-accent p-2.5 appearance-none"
+                    >
+                      {PROVIDERS.map(p => <option key={p} value={p}>{p}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-content-secondary mb-2">Model</label>
+                    <select
+                      value={editedConfig.model}
+                      onChange={(e) => setEditedConfig({...editedConfig, model: e.target.value})}
+                      className="w-full bg-app border border-border-default text-content-primary text-sm rounded-lg focus:ring-accent focus:border-accent p-2.5 appearance-none"
+                    >
+                      {MODELS[editedConfig.provider]?.map(m => <option key={m} value={m}>{m}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-content-secondary mb-2">
+                      Temperature: {editedConfig.temperature}
+                    </label>
+                    <input
+                      type="range"
+                      min="0"
+                      max="2"
+                      step="0.1"
+                      value={editedConfig.temperature}
+                      onChange={(e) => setEditedConfig({...editedConfig, temperature: parseFloat(e.target.value)})}
+                      className="w-full h-2 bg-surface-2 rounded-lg appearance-none cursor-pointer mt-2"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-content-secondary mb-2">Max Tokens</label>
+                    <input
+                      type="number"
+                      value={editedConfig.max_tokens}
+                      onChange={(e) => setEditedConfig({...editedConfig, max_tokens: parseInt(e.target.value)})}
+                      className="w-full bg-app border border-border-default text-content-primary text-sm rounded-lg focus:ring-accent focus:border-accent p-2.5"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Prompt Editor */}
+              <div className="bg-surface rounded-2xl p-6 shadow-sm border border-border-default">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-lg font-bold text-content-primary flex items-center gap-2">
+                    <MessageSquare className="w-5 h-5 text-content-muted" />
+                    System Prompt
+                  </h3>
+                  <button
+                    onClick={() => setShowTestPanel(!showTestPanel)}
+                    className="text-sm font-medium text-accent hover:text-accent-hover flex items-center gap-1"
+                  >
+                    {showTestPanel ? 'Hide Test Panel' : 'Test Prompt'}
+                  </button>
+                </div>
+                
+                <div className="space-y-6">
+                  <div>
+                    <label className="block text-sm font-medium text-content-secondary mb-2">System Instructions</label>
+                    <textarea
+                      value={editedConfig.system_prompt}
+                      onChange={(e) => setEditedConfig({...editedConfig, system_prompt: e.target.value})}
+                      rows={8}
+                      className="w-full bg-surface-2 text-content-primary font-mono text-sm border border-border-strong rounded-xl p-4 focus:ring-2 focus:ring-accent focus:border-transparent outline-none resize-y"
+                      placeholder="Enter system instructions..."
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-content-secondary mb-2">User Prompt Template</label>
+                    <textarea
+                      value={editedConfig.user_prompt_template}
+                      onChange={(e) => setEditedConfig({...editedConfig, user_prompt_template: e.target.value})}
+                      rows={4}
+                      className="w-full bg-app border border-border-default font-mono text-sm text-content-secondary rounded-xl p-4 focus:ring-2 focus:ring-accent focus:border-transparent outline-none resize-y"
+                      placeholder="Enter user prompt template using {{variables}}..."
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Test Panel */}
+              {showTestPanel && (
+                <div className="bg-accent/10 rounded-2xl p-6 border border-accent/20">
+                  <h3 className="text-lg font-bold text-accent mb-4 flex items-center gap-2">
+                    <Play className="w-5 h-5" />
+                    Test Configuration
+                  </h3>
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div>
+                      <label className="block text-sm font-medium text-accent mb-2">Sample Input Variables (JSON)</label>
+                      <textarea
+                        value={testInput}
+                        onChange={(e) => setTestInput(e.target.value)}
+                        rows={6}
+                        className="w-full bg-surface border border-accent/20 rounded-xl p-3 text-sm font-mono text-content-primary focus:ring-2 focus:ring-accent outline-none"
+                        placeholder='{"website_content": "..."}'
+                      />
+                      <button
+                        onClick={handleTestPrompt}
+                        disabled={isTesting}
+                        className="mt-3 w-full inline-flex justify-center items-center gap-2 px-4 py-2 bg-accent text-app text-sm font-medium rounded-lg hover:bg-accent-hover transition-colors disabled:opacity-50"
+                      >
+                        {isTesting ? 'Running...' : 'Run Test'}
+                      </button>
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-accent mb-2">Output Preview</label>
+                      <div className="w-full h-[196px] bg-surface border border-accent/20 rounded-xl p-3 text-sm font-mono text-content-primary overflow-y-auto whitespace-pre-wrap">
+                        {testOutput || <span className="text-content-muted">Run test to see output...</span>}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Action Footer */}
+              <div className="flex items-center justify-between pt-4">
+                <button
+                  onClick={() => setShowResetConfirm(true)}
+                  className="text-sm font-medium text-danger hover:text-danger/80"
+                >
+                  Reset to Default
+                </button>
+                <div className="flex items-center gap-3">
+                  {showSaved && (
+                    <span className="text-sm text-success flex items-center gap-1 font-medium">
+                      <CheckCircle2 className="w-4 h-4" />
+                      Saved
+                    </span>
+                  )}
+                  <button
+                    onClick={handleSave}
+                    disabled={isSaving}
+                    className="inline-flex items-center gap-2 px-6 py-2.5 bg-accent text-app text-sm font-medium rounded-xl hover:bg-accent-hover transition-colors disabled:opacity-50"
+                  >
+                    <Save className="w-4 h-4" />
+                    {isSaving ? 'Saving...' : 'Save Configuration'}
+                  </button>
+                </div>
+              </div>
+
+            </div>
+          ) : (
+            <div className="h-full flex items-center justify-center text-content-tertiary">
+              Select an AI function from the sidebar to edit its configuration.
+            </div>
+          )}
+        </div>
       </div>
 
       <ConfirmModal
         isOpen={showResetConfirm}
-        title="Logic Override"
-        message="Are you sure you want to restore this module to factory specifications? All calibrations will be lost."
-        confirmLabel="Reset Module"
+        title="Reset Function"
+        message="Are you sure you want to reset this function to its default settings? Any custom changes will be lost."
+        confirmLabel="Reset to Default"
         onConfirm={handleResetToDefault}
         onCancel={() => setShowResetConfirm(false)}
       />
+
       <ConfirmModal
         isOpen={showResetAllConfirm}
-        title="Protocol Zero"
-        message="WARNING: This will purge ALL custom neural logic across the entire platform. This cannot be undone."
-        confirmLabel="Execute Purge"
+        title="Reset All Functions"
+        message="WARNING: This will reset ALL AI functions to their default settings. This action cannot be undone."
+        confirmLabel="Reset All"
         onConfirm={handleResetAll}
         onCancel={() => setShowResetAllConfirm(false)}
       />
     </div>
   );
 }
-
